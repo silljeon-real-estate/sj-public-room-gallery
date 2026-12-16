@@ -287,6 +287,18 @@
   }
   .ig-link:hover{color:var(--ink)}
   .ig-link svg{width:15px;height:15px}
+  .card-secondary{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:10px}
+  .card-secondary .add-btn{margin-top:0}
+  .share-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:13px 18px;cursor:pointer;
+    background:transparent;border:1px solid var(--line-strong);color:var(--ink-2);
+    font-size:11px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;
+    transition:background .22s ease,color .22s ease,border-color .22s ease;
+  }
+  .share-btn:hover{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+  .share-btn svg{width:15px;height:15px;flex:0 0 15px}
+  @media(max-width:380px){.share-btn{padding:13px 12px;letter-spacing:.1em}}
 
   .empty{display:none;text-align:center;padding:70px 22px 30px}
   .empty.show{display:block}
@@ -631,7 +643,15 @@
     border-top:1px solid var(--line);
   }
   .sheet-actions .btn{flex:1}
-  @media(max-width:560px){.sheet-actions{padding-left:20px;padding-right:20px}.sheet-actions .btn{flex:1 1 100%}}
+  .sheet-actions .btn svg{width:16px;height:16px;flex:0 0 16px}
+  @media(max-width:560px){
+    .sheet-actions{
+      padding-left:20px;padding-right:20px;
+      display:grid;grid-template-columns:1fr 1.7fr;gap:10px;
+    }
+    .sheet-actions .btn{padding:13px 6px;font-size:10.5px;letter-spacing:.1em;min-width:0}
+    .sheet-actions .btn-dark{grid-column:1 / -1}
+  }
 
   @media (prefers-reduced-motion: reduce){
     html{scroll-behavior:auto}
@@ -936,6 +956,10 @@
     <div class="thumbs" id="sheetThumbs"></div>
     <div class="sheet-body" id="sheetBody"></div>
     <div class="sheet-actions">
+      <button class="btn" id="sheetShare" type="button" aria-label="Share this room">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8l6.9-4M8.3 13.2l6.9 4"/></svg>
+        Share
+      </button>
       <a class="btn" href="https://instagram.com/silljeon_real_estate" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>
         Message on Instagram
@@ -1070,6 +1094,46 @@ function billSummary(room){
   return parts.join(" · ");
 }
 
+/* ---------- sharing a room ---------- */
+/* Deep links always point at the public site, so a copied link works for
+   whoever receives it. Area/type/price only — never a building or room number. */
+function roomShareUrl(room){
+  return "https://silljeonrealestate.com/?room=" + room.id;
+}
+function roomShareText(room){
+  return room.typeLabel + " in " + room.area + ", " + won(room.deposit) +
+    " deposit / " + won(room.rent) + " per month \u2014 SJ Real Estate Daejeon";
+}
+function copyRoomLink(room){
+  var url = roomShareUrl(room);
+  function done(){ showToast("Link copied", false); }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(done, function(){
+      if (fallbackCopy(url)) done();
+      else showToast(url, false);
+    });
+  } else if (fallbackCopy(url)) {
+    done();
+  } else {
+    showToast(url, false);
+  }
+}
+function shareRoom(room){
+  if (!room) return;
+  if (navigator.share){
+    navigator.share({
+      title: roomShareText(room),
+      text: roomShareText(room),
+      url: roomShareUrl(room)
+    }).catch(function(err){
+      /* User closed the share sheet: stay quiet. Anything else: copy instead. */
+      if (!err || err.name !== "AbortError") copyRoomLink(room);
+    });
+  } else {
+    copyRoomLink(room);
+  }
+}
+
 var viewingList = [];
 var grid = document.getElementById("roomGrid");
 var emptyState = document.getElementById("emptyState");
@@ -1085,7 +1149,7 @@ function cardHtml(room){
     ? '<span class="badge">Available Now</span>'
     : '<span class="badge soon">From ' + fmtDate(room.availableFrom) + "</span>";
   return '' +
-  '<article class="card">' +
+  '<article class="card" id="room-' + room.id + '">' +
     '<button class="card-media" type="button" data-open="' + room.id + '" aria-label="View photos of ' + room.title + '">' +
       '<img src="' + photoSrc(room, 0) + '" data-fallback="' + photoAltSrc(room, 0) + '" alt="' + room.title + ' — cover photo" loading="eager" decoding="sync" fetchpriority="high" />' +
       badge +
@@ -1109,8 +1173,13 @@ function cardHtml(room){
         '<button class="btn" type="button" data-open="' + room.id + '">View Photos</button>' +
         '<a class="btn" href="' + BOOKING_URL + '" target="_blank" rel="noopener">Book a Viewing</a>' +
       '</div>' +
-      '<button class="add-btn' + (viewingList.indexOf(room.id) !== -1 ? ' added' : '') + '" type="button" data-add="' + room.id + '" aria-pressed="' + (viewingList.indexOf(room.id) !== -1) + '">' +
-        (viewingList.indexOf(room.id) !== -1 ? '&#10003; Added &mdash; Remove' : '+ Add to Viewing List') + '</button>' +
+      '<div class="card-secondary">' +
+        '<button class="add-btn' + (viewingList.indexOf(room.id) !== -1 ? ' added' : '') + '" type="button" data-add="' + room.id + '" aria-pressed="' + (viewingList.indexOf(room.id) !== -1) + '">' +
+          (viewingList.indexOf(room.id) !== -1 ? '&#10003; Added &mdash; Remove' : '+ Add to Viewing List') + '</button>' +
+        '<button class="share-btn" type="button" data-share="' + room.id + '" aria-label="Share this room: ' + room.title + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8l6.9-4M8.3 13.2l6.9 4"/></svg>' +
+          'Share</button>' +
+      '</div>' +
       '<a class="ig-link" href="' + INSTAGRAM_URL + '" target="_blank" rel="noopener">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>' +
         'Message on Instagram</a>' +
@@ -1219,6 +1288,13 @@ function render(){
   for (var j = 0; j < adders.length; j++){
     adders[j].addEventListener("click", function(){
       toggleViewingRoom(Number(this.getAttribute("data-add")));
+    });
+  }
+  var sharers = grid.querySelectorAll("[data-share]");
+  for (var s = 0; s < sharers.length; s++){
+    sharers[s].addEventListener("click", function(){
+      var id = Number(this.getAttribute("data-share"));
+      shareRoom(ROOMS.filter(function(r){ return r.id === id; })[0]);
     });
   }
 }
@@ -1373,6 +1449,9 @@ function closeRoom(){
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 document.getElementById("sheetClose").addEventListener("click", closeRoom);
+document.getElementById("sheetShare").addEventListener("click", function(){
+  shareRoom(currentRoom);
+});
 document.getElementById("sheetPrev").addEventListener("click", function(){ showPhoto(currentPhoto - 1); });
 document.getElementById("sheetNext").addEventListener("click", function(){ showPhoto(currentPhoto + 1); });
 overlay.addEventListener("click", function(e){ if (e.target === overlay) closeRoom(); });
@@ -1613,8 +1692,9 @@ function renderDrawer(){
     });
   });
 }
-function showToast(message){
+function showToast(message, showView){
   toastText.textContent = message;
+  document.getElementById("toastView").style.display = showView === false ? "none" : "";
   toast.classList.add("show");
   void toast.offsetWidth;
   toast.classList.add("in");
@@ -1702,13 +1782,46 @@ function fallbackCopy(text){
   ta.style.opacity = "0";
   document.body.appendChild(ta);
   ta.select();
-  try { document.execCommand("copy"); } catch (e) {}
+  var ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
   document.body.removeChild(ta);
+  return ok;
 }
 syncCart(false);
 
 document.getElementById("statRooms").textContent = ROOMS.length;
 render();
+
+/* ---------- shared-room deep link (?room=<id> or #room-<id>) ---------- */
+function openRoomFromLink(){
+  var id = null;
+  try {
+    var param = new URLSearchParams(location.search).get("room");
+    if (param && /^\d+$/.test(param)) id = Number(param);
+  } catch (e) {}
+  if (id === null){
+    var hashMatch = /^#room-(\d+)$/.exec(location.hash || "");
+    if (hashMatch) id = Number(hashMatch[1]);
+  }
+  if (id === null) return;
+  var room = ROOMS.filter(function(r){ return r.id === id; })[0];
+  if (!room) return;
+  /* Land on the pagination page that holds this room, scroll to its card,
+     then open its viewer so the friend sees the shared room straight away. */
+  var list = getFiltered();
+  var idx = list.indexOf(room);
+  if (idx !== -1){
+    var page = Math.floor(idx / PAGE_SIZE) + 1;
+    if (page !== currentPage){
+      currentPage = page;
+      render();
+    }
+  }
+  var card = document.getElementById("room-" + room.id);
+  if (card) card.scrollIntoView({ behavior: "auto", block: "start" });
+  setTimeout(function(){ openRoom(room.id); }, 60);
+}
+openRoomFromLink();
 </script>
 </body>
 </html>
