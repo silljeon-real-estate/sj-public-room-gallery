@@ -533,6 +533,38 @@
     margin:0 0 15px;text-align:center;
     font-family:var(--serif);font-style:italic;font-size:16.5px;color:var(--ink-2);
   }
+  .viewing-code{
+    text-align:center;margin:0 0 16px;padding:15px 16px 13px;
+    border:1px solid var(--line-strong);background:var(--cream);
+  }
+  .viewing-code-label{
+    margin:0;font-size:10.5px;font-weight:500;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--muted);
+  }
+  .viewing-code-row{
+    display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
+    margin-top:6px;
+  }
+  .viewing-code-value{
+    font-family:var(--serif);font-size:32px;font-weight:600;line-height:1.1;
+    letter-spacing:.1em;color:var(--ink);
+  }
+  .copy-code-btn{
+    min-height:40px;padding:9px 14px;cursor:pointer;
+    background:transparent;border:1px solid var(--ink);color:var(--ink);
+    font-size:10.5px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;
+    transition:background .2s ease,color .2s ease;
+  }
+  .copy-code-btn:hover{background:var(--ink);color:var(--cream)}
+  .viewing-code-help{
+    margin:9px auto 0;max-width:33em;
+    color:var(--muted);font-size:13px;font-weight:300;line-height:1.55;
+  }
+  .viewing-code-status{
+    margin:0;font-family:var(--serif);font-style:italic;font-size:16px;
+    color:var(--ink-2);line-height:1.4;
+  }
+  .viewing-code-status:not(:empty){margin-top:7px}
   .drawer-foot .btn{width:100%;padding:15px 16px}
   .drawer-foot .btn + .btn{margin-top:10px}
   .drawer-clear-row{display:flex;justify-content:center;margin-top:8px}
@@ -922,10 +954,19 @@
     </div>
     <div class="drawer-body" id="drawerBody"></div>
     <div class="drawer-foot" id="drawerFoot">
+      <div class="viewing-code">
+        <p class="viewing-code-label">Your viewing code</p>
+        <div class="viewing-code-row">
+          <span class="viewing-code-value" id="viewingCodeValue"></span>
+          <button class="copy-code-btn" id="copyCodeBtn" type="button" aria-label="Copy viewing code">Copy code</button>
+        </div>
+        <p class="viewing-code-help">Tap Book viewing — your code copies automatically. Paste it in the booking question so we know which rooms you want to see.</p>
+        <p class="viewing-code-status" id="viewingCodeStatus" role="status" aria-live="polite"></p>
+      </div>
       <p class="note">Book one 1-hour viewing for all selected rooms.</p>
-      <a class="btn btn-dark" href="https://calendar.app.google/yedVpTHA1obqmTcu8" target="_blank" rel="noopener">Book Viewing for These Rooms</a>
+      <a class="btn btn-dark" id="bookViewingBtn" href="https://calendar.app.google/yedVpTHA1obqmTcu8" target="_blank" rel="noopener">Book Viewing for These Rooms</a>
       <button class="btn" id="copyListBtn" type="button">Copy My Room List</button>
-      <a class="btn" href="https://instagram.com/silljeon_real_estate" target="_blank" rel="noopener">Send List on Instagram</a>
+      <a class="btn" id="sendListBtn" href="https://instagram.com/silljeon_real_estate" target="_blank" rel="noopener">Send List on Instagram</a>
       <div class="drawer-clear-row">
         <button class="drawer-clear" id="clearListBtn" type="button">Clear All</button>
       </div>
@@ -1619,6 +1660,9 @@ var drawerOverlay = document.getElementById("drawerOverlay");
 var drawerBody = document.getElementById("drawerBody");
 var drawerFoot = document.getElementById("drawerFoot");
 var drawerCount = document.getElementById("drawerCount");
+var viewingCodeValue = document.getElementById("viewingCodeValue");
+var viewingCodeStatus = document.getElementById("viewingCodeStatus");
+var copyCodeBtn = document.getElementById("copyCodeBtn");
 var toast = document.getElementById("toast");
 var toastText = document.getElementById("toastText");
 var toastTimer = null;
@@ -1628,6 +1672,26 @@ function selectedRooms(){
   return viewingList.map(function(id){
     return ROOMS.filter(function(r){ return r.id === id; })[0];
   }).filter(Boolean);
+}
+/* Viewing code: room ids only (never building names or room numbers),
+   sorted ascending, e.g. rooms 1 and 3 -> "SJ-1-3". The customer pastes
+   it into the booking-page question so we know which rooms they chose. */
+function viewingCode(){
+  if (!viewingList.length) return "";
+  return "SJ-" + viewingList.slice().sort(function(a, b){ return a - b; }).join("-");
+}
+function roomListText(){
+  var rooms = selectedRooms();
+  var lines = rooms.map(function(room, i){
+    var now = isAvailableNow(room);
+    return (i + 1) + ". " + room.title + " (" + room.area + ", Daejeon) \u2014 " + room.size +
+      " \u2014 Deposit " + won(room.deposit) + " \u2014 Rent " + won(room.rent) + "/month" +
+      " \u2014 " + (now ? "Available now" : "Available from " + fmtDate(room.availableFrom));
+  });
+  return "Viewing code: " + viewingCode() + "\n\n" +
+    "Hi SJ Real Estate! I would like to book one viewing for these rooms:\n" +
+    lines.join("\n") +
+    "\nPlease let me know a good time. Thank you!";
 }
 function syncCart(pop){
   var n = viewingList.length;
@@ -1648,6 +1712,9 @@ function syncCart(pop){
 function renderDrawer(){
   var rooms = selectedRooms();
   drawerFoot.style.display = rooms.length ? "" : "none";
+  viewingCodeValue.textContent = viewingCode();
+  viewingCodeStatus.textContent = "";
+  copyCodeBtn.textContent = "Copy code";
   if (!rooms.length){
     drawerBody.innerHTML =
       '<div class="cart-empty">' +
@@ -1738,30 +1805,47 @@ document.getElementById("clearListBtn").addEventListener("click", function(){
   syncCart(false);
   render();
 });
-document.getElementById("copyListBtn").addEventListener("click", function(){
-  var btn = this;
-  var rooms = selectedRooms();
-  if (!rooms.length) return;
-  var lines = rooms.map(function(room, i){
-    var now = isAvailableNow(room);
-    return (i + 1) + ". " + room.title + " (" + room.area + ", Daejeon) \u2014 " + room.size +
-      " \u2014 Deposit " + won(room.deposit) + " \u2014 Rent " + won(room.rent) + "/month" +
-      " \u2014 " + (now ? "Available now" : "Available from " + fmtDate(room.availableFrom));
-  });
-  var text = "Hi SJ Real Estate! I would like to book one viewing for these rooms:\n" +
-    lines.join("\n") +
-    "\nPlease let me know a good time. Thank you!";
-  function done(){
-    var original = "Copy My Room List";
-    btn.textContent = "\u2713 Copied!";
-    setTimeout(function(){ btn.textContent = original; }, 2600);
-  }
+function copyText(text, done){
   if (navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); });
-  } else {
-    fallbackCopy(text);
+    navigator.clipboard.writeText(text).then(done, function(){
+      if (fallbackCopy(text)) done();
+    });
+  } else if (fallbackCopy(text)) {
     done();
   }
+}
+var codeCopiedTimer = null;
+function showCodeCopied(){
+  viewingCodeStatus.textContent = "\u2713 Code copied";
+  copyCodeBtn.textContent = "Copied \u2713";
+  clearTimeout(codeCopiedTimer);
+  codeCopiedTimer = setTimeout(function(){
+    viewingCodeStatus.textContent = "";
+    copyCodeBtn.textContent = "Copy code";
+  }, 3000);
+}
+function copyViewingCode(){
+  var code = viewingCode();
+  if (code) copyText(code, showCodeCopied);
+}
+copyCodeBtn.addEventListener("click", copyViewingCode);
+/* Copy the code on the way out, without blocking the booking link. */
+document.getElementById("bookViewingBtn").addEventListener("click", copyViewingCode);
+/* Instagram cannot pre-fill a message, so copy the list (code at the top)
+   ready to paste, without blocking the link. */
+document.getElementById("sendListBtn").addEventListener("click", function(){
+  if (!viewingList.length) return;
+  copyText(roomListText(), function(){
+    showToast("Room list copied \u2014 paste it in Instagram", false);
+  });
+});
+document.getElementById("copyListBtn").addEventListener("click", function(){
+  var btn = this;
+  if (!viewingList.length) return;
+  copyText(roomListText(), function(){
+    btn.textContent = "\u2713 Copied!";
+    setTimeout(function(){ btn.textContent = "Copy My Room List"; }, 2600);
+  });
 });
 function fallbackCopy(text){
   var ta = document.createElement("textarea");
