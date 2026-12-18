@@ -264,7 +264,11 @@
     font-size:10.5px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;
     padding:8px 13px;
   }
-  .badge.soon{background:#e9dcc2}
+  .badge.soon{
+    background:var(--dark);color:var(--cream);
+    max-width:calc(100% - 24px);line-height:1.5;
+  }
+  .sheet-badge{z-index:3}
   .photo-count{
     position:absolute;right:12px;bottom:12px;z-index:2;
     display:inline-flex;align-items:center;gap:7px;
@@ -752,11 +756,11 @@
 <main class="wrap">
   <section class="intro" id="rooms">
     <p class="tagline">Furnished rooms near Woosong University</p>
-    <h2 class="serif-caps">Available Rooms</h2>
+    <h2 class="serif-caps">Rooms in Daejeon</h2>
     <div class="rule" aria-hidden="true"></div>
-    <p class="lede">Browse what is available now in 자양동 and 가양동. Filter by budget, move-in date and contract length — then book a viewing, or message us on Instagram with the room you like.</p>
+    <p class="lede">Browse rooms available now and coming soon in 자양동 and 가양동. Filter by budget, move-in date and contract length — then book a viewing, or message us on Instagram with the room you like.</p>
     <div class="intro-stats" aria-label="Gallery summary">
-      <div class="stat"><b id="statRooms">5</b><span>Rooms Available</span></div>
+      <div class="stat"><b id="statRooms">8</b><span>Rooms Listed</span></div>
       <div class="stat"><b>₩230k</b><span>Rent From / Month</span></div>
       <div class="stat"><b>6 mo</b><span>Shortest Contract</span></div>
     </div>
@@ -831,7 +835,7 @@
     </div>
   </section>
 
-  <section class="grid" id="roomGrid" aria-label="Available rooms"></section>
+  <section class="grid" id="roomGrid" aria-label="Rooms"></section>
 
   <nav class="pagination" id="pagination" aria-label="Room pages"></nav>
 
@@ -1002,6 +1006,7 @@
   <div class="sheet" id="sheet">
     <div class="sheet-media">
       <img id="sheetImg" alt="" decoding="async" />
+      <span class="badge soon sheet-badge" id="sheetBadge" hidden></span>
       <button class="close-btn" id="sheetClose" type="button" aria-label="Close room details">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
       </button>
@@ -1083,6 +1088,30 @@ var ROOMS = [
     photoCount: 19
   },
   {
+    id: 5, area: "자양동", type: "one-half-room", typeLabel: "1.5-room",
+    title: "1.5-room in 자양동",
+    near: "Near Woosong West Campus · 10 minutes from main road",
+    size: "33 m²", sizeMax: 33, floor: "2nd floor", furnished: "Furnished",
+    deposit: 3000000, rent: 420000, maintenance: 40000,
+    availableFrom: "2027-01-20", minContract: 12, comingSoon: true,
+    bills: { gas: "separate", electricity: "separate", water: "included", internet: "included" },
+    note: "",
+    features: ["Air conditioner","Washing machine","Fridge","Bed","Desk & chair","Wardrobe","Electric stove","Microwave","Near campus"],
+    photoCount: 15
+  },
+  {
+    id: 6, area: "자양동", type: "one-half-room", typeLabel: "1.5-room",
+    title: "1.5-room in 자양동",
+    near: "Near Woosong East & West Campus · close to Solgeo",
+    size: "33 m²", sizeMax: 33, floor: "1st floor", furnished: "Furnished",
+    deposit: 5000000, rent: 600000, maintenance: 40000,
+    availableFrom: "2027-01-20", minContract: 12, comingSoon: true,
+    bills: { gas: "separate", electricity: "separate", water: "separate", internet: "included" },
+    note: "Spacious room with multiple windows.",
+    features: ["Air conditioner","Washing machine","Fridge","Bed","Desk & chair","Wardrobe","Electric stove","Microwave","TV","Spacious","Multiple windows","Near campus"],
+    photoCount: 10
+  },
+  {
     id: 7, area: "가양동", type: "one-room", typeLabel: "One-room",
     title: "Spacious one-room in 가양동",
     near: "Near Woosong East & West Campus · separate kitchen",
@@ -1093,6 +1122,18 @@ var ROOMS = [
     note: "Spacious and clean room with a separate kitchen.",
     features: ["Air conditioner","Washing machine","Fridge","Bed","Desk & chair","Wardrobe","Electric stove","Microwave","TV","Separate kitchen","Spacious","Clean","Near campus"],
     photoCount: 8
+  },
+  {
+    id: 8, area: "가양동", type: "one-half-room", typeLabel: "1.5-room",
+    title: "1.5-room in 가양동",
+    near: "Near Woosong East & West Campus",
+    size: "33 m²", sizeMax: 33, floor: "1st floor", furnished: "Furnished",
+    deposit: 5000000, rent: 600000, maintenance: 50000,
+    availableFrom: "2027-02-16", minContract: 12, comingSoon: true,
+    bills: { gas: "separate", electricity: "separate", water: "included", internet: "included" },
+    note: "Spacious 1.5-room with separate living room and bedroom.",
+    features: ["Air conditioner","Washing machine","Fridge","Bed","Desk & chair","Wardrobe","Electric stove","Microwave","TV","Sofa","Separate living room","Separate bedroom","Spacious","Near campus"],
+    photoCount: 17
   }
 ];
 
@@ -1141,6 +1182,16 @@ function fmtDate(iso){
 function isAvailableNow(room){
   var today = new Date(); today.setHours(0,0,0,0);
   return new Date(room.availableFrom + "T00:00:00") <= today;
+}
+function fmtDateBadge(iso){
+  var d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+/* Coming Soon rooms (not yet available) carry an available-from badge on
+   the card cover and in the viewer; available rooms never do. */
+function comingSoonBadge(room){
+  if (isAvailableNow(room)) return "";
+  return "Coming Soon \u00b7 Available " + fmtDateBadge(room.availableFrom);
 }
 function billSummary(room){
   var labels = { gas: "gas", electricity: "electricity", water: "water", internet: "internet" };
@@ -1207,7 +1258,7 @@ function cardHtml(room){
   var now = isAvailableNow(room);
   var badge = now
     ? '<span class="badge">Available Now</span>'
-    : '<span class="badge soon">From ' + fmtDate(room.availableFrom) + "</span>";
+    : '<span class="badge soon">' + comingSoonBadge(room) + "</span>";
   return '' +
   '<article class="card" id="room-' + room.id + '">' +
     '<button class="card-media" type="button" data-open="' + room.id + '" aria-label="View photos of ' + room.title + '">' +
@@ -1270,6 +1321,16 @@ function getFiltered(){
   else if (sort === "deposit") list.sort(function(a,b){ return a.deposit - b.deposit || a.rent - b.rent; });
   else if (sort === "available") list.sort(function(a,b){ return a.availableFrom < b.availableFrom ? -1 : 1; });
   else if (sort === "size") list.sort(function(a,b){ return b.sizeMax - a.sizeMax; });
+  else list.sort(function(a,b){
+    /* Recommended: available rooms first (in their listed order), then
+       Coming Soon rooms by available-from date. */
+    var aSoon = isAvailableNow(a) ? 0 : 1;
+    var bSoon = isAvailableNow(b) ? 0 : 1;
+    if (aSoon !== bSoon) return aSoon - bSoon;
+    if (aSoon && bSoon)
+      return a.availableFrom < b.availableFrom ? -1 : a.availableFrom > b.availableFrom ? 1 : 0;
+    return 0;
+  });
   return list;
 }
 
@@ -1397,6 +1458,9 @@ function openRoom(id){
   currentPhoto = 0;
   var room = currentRoom;
   var now = isAvailableNow(room);
+  var sheetBadge = document.getElementById("sheetBadge");
+  sheetBadge.textContent = comingSoonBadge(room);
+  sheetBadge.hidden = now;
 
   var thumbButtons = "";
   for (var ti = 0; ti < room.photoCount; ti++){
@@ -1717,7 +1781,7 @@ function roomListText(){
     var now = isAvailableNow(room);
     return (i + 1) + ". " + room.title + " (" + room.area + ", Daejeon) \u2014 " + room.size +
       " \u2014 Deposit " + won(room.deposit) + " \u2014 Rent " + won(room.rent) + "/month" +
-      " \u2014 " + (now ? "Available now" : "Available from " + fmtDate(room.availableFrom));
+      " \u2014 " + (now ? "Available now" : "Coming soon, available from " + fmtDate(room.availableFrom));
   });
   return "Viewing code: " + viewingCode() + "\n\n" +
     "Hi SJ Real Estate! I would like to book one viewing for these rooms:\n" +
@@ -1767,7 +1831,7 @@ function renderDrawer(){
         '<h3>' + room.title + '</h3>' +
         '<p>' + room.area + ', Daejeon \u00b7 ' + room.size + ' \u00b7 ' + room.typeLabel + '<br />' +
         'Rent <b>' + won(room.rent) + '/month</b> \u00b7 Deposit <b>' + won(room.deposit) + '</b><br />' +
-        (now ? 'Available now' : 'Available from ' + fmtDate(room.availableFrom)) + '</p>' +
+        (now ? 'Available now' : 'Coming soon \u00b7 available from ' + fmtDate(room.availableFrom)) + '</p>' +
       '</div>' +
       '<button class="cart-remove" type="button" data-remove="' + room.id + '" aria-label="Remove ' + room.title + ' from viewing list">Remove</button>' +
     '</div>';
